@@ -17,20 +17,25 @@ swift run "${swift_package_args[@]}" gir-swiftgen system-library \
 mkdir -p "$output_dir/Sources/GdkPixbufSmoke"
 cat > "$output_dir/Sources/GdkPixbufSmoke/main.swift" <<'SWIFT'
 import CGdkPixbuf
-import GIRRuntime
+import GdkPixbuf
 
 let saveToBuffer = gdk_pixbuf_save_to_bufferv
 _ = saveToBuffer
 
-guard let pixbuf = GObjectRef(takingOwnership: gdk_pixbuf_new(GDK_COLORSPACE_RGB, 0, 8, 3, 2)) else {
+guard let pixbuf = Pixbuf(
+  colorspace: GDK_COLORSPACE_RGB,
+  hasAlpha: false,
+  bitsPerSample: 8,
+  width: 3,
+  height: 2
+) else {
   fatalError("gdk_pixbuf_new returned nil")
 }
 
-let widthValue = try! GValueBox.int()
-widthValue.readProperty("width", from: pixbuf)
-precondition(widthValue.int == 3)
+precondition(pixbuf.width == 3)
+precondition(pixbuf.height == 2)
 
-print("Imported gdk_pixbuf_save_to_bufferv and read GObject property width via GIRRuntime")
+print("Imported gdk_pixbuf_save_to_bufferv and read Pixbuf wrapper properties")
 SWIFT
 
 python3 - "$output_dir/Package.swift" <<'PY'
@@ -43,10 +48,12 @@ contents = contents.replace(
 '''  products: [
     .library(name: "CGdkPixbuf", targets: ["CGdkPixbuf"]),
     .library(name: "GIRRuntime", targets: ["GIRRuntime"]),
+    .library(name: "GdkPixbuf", targets: ["GdkPixbuf"]),
   ],''',
 '''  products: [
     .library(name: "CGdkPixbuf", targets: ["CGdkPixbuf"]),
     .library(name: "GIRRuntime", targets: ["GIRRuntime"]),
+    .library(name: "GdkPixbuf", targets: ["GdkPixbuf"]),
     .executable(name: "GdkPixbufSmoke", targets: ["GdkPixbufSmoke"]),
   ],'''
 )
@@ -59,6 +66,10 @@ contents = contents.replace(
     .target(
       name: "GIRRuntime",
       dependencies: ["CGdkPixbuf"]
+    ),
+    .target(
+      name: "GdkPixbuf",
+      dependencies: ["CGdkPixbuf", "GIRRuntime"]
     ),''',
 '''    .systemLibrary(
       name: "CGdkPixbuf",
@@ -69,9 +80,13 @@ contents = contents.replace(
       name: "GIRRuntime",
       dependencies: ["CGdkPixbuf"]
     ),
+    .target(
+      name: "GdkPixbuf",
+      dependencies: ["CGdkPixbuf", "GIRRuntime"]
+    ),
     .executableTarget(
       name: "GdkPixbufSmoke",
-      dependencies: ["CGdkPixbuf", "GIRRuntime"]
+      dependencies: ["CGdkPixbuf", "GdkPixbuf"]
     ),'''
 )
 manifest.write_text(contents)

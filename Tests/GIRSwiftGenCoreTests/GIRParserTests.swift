@@ -51,6 +51,7 @@ final class GIRParserTests: XCTestCase {
         methods: pixbuf.methods
       )
     )
+    XCTAssertEqual(pixbuf.methods.count, 2)
     XCTAssertEqual(
       pixbuf.properties,
       [
@@ -71,7 +72,53 @@ final class GIRParserTests: XCTestCase {
       ]
     )
 
-    let saveToBuffer = try XCTUnwrap(pixbuf.methods.first)
+    let constructor = try XCTUnwrap(pixbuf.methods.first { $0.name == "new" })
+    XCTAssertEqual(
+      constructor,
+      GIRCallable(
+        kind: .constructor,
+        name: "new",
+        cIdentifier: "gdk_pixbuf_new",
+        returnValue: GIRReturnValue(
+          transferOwnership: "full",
+          type: GIRType(name: "Pixbuf", cType: "GdkPixbuf*")
+        ),
+        parameters: [
+          GIRParameter(
+            kind: .parameter,
+            name: "colorspace",
+            transferOwnership: "none",
+            type: GIRType(name: "Colorspace", cType: "GdkColorspace")
+          ),
+          GIRParameter(
+            kind: .parameter,
+            name: "has_alpha",
+            transferOwnership: "none",
+            type: GIRType(name: "gboolean", cType: "gboolean")
+          ),
+          GIRParameter(
+            kind: .parameter,
+            name: "bits_per_sample",
+            transferOwnership: "none",
+            type: GIRType(name: "gint", cType: "gint")
+          ),
+          GIRParameter(
+            kind: .parameter,
+            name: "width",
+            transferOwnership: "none",
+            type: GIRType(name: "gint", cType: "gint")
+          ),
+          GIRParameter(
+            kind: .parameter,
+            name: "height",
+            transferOwnership: "none",
+            type: GIRType(name: "gint", cType: "gint")
+          ),
+        ]
+      )
+    )
+
+    let saveToBuffer = try XCTUnwrap(pixbuf.methods.first { $0.name == "save_to_bufferv" })
     XCTAssertEqual(saveToBuffer.kind, .method)
     XCTAssertEqual(saveToBuffer.name, "save_to_bufferv")
     XCTAssertEqual(saveToBuffer.cIdentifier, "gdk_pixbuf_save_to_bufferv")

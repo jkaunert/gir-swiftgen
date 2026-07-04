@@ -17,6 +17,28 @@
            glib:ref-func="g_object_ref"
            glib:unref-func="g_object_unref"
            c:symbol-prefix="pixbuf">
+      <constructor name="new" c:identifier="gdk_pixbuf_new">
+        <return-value transfer-ownership="full">
+          <type name="Pixbuf" c:type="GdkPixbuf*"/>
+        </return-value>
+        <parameters>
+          <parameter name="colorspace" transfer-ownership="none">
+            <type name="Colorspace" c:type="GdkColorspace"/>
+          </parameter>
+          <parameter name="has_alpha" transfer-ownership="none">
+            <type name="gboolean" c:type="gboolean"/>
+          </parameter>
+          <parameter name="bits_per_sample" transfer-ownership="none">
+            <type name="gint" c:type="gint"/>
+          </parameter>
+          <parameter name="width" transfer-ownership="none">
+            <type name="gint" c:type="gint"/>
+          </parameter>
+          <parameter name="height" transfer-ownership="none">
+            <type name="gint" c:type="gint"/>
+          </parameter>
+        </parameters>
+      </constructor>
       <property name="width"
                 readable="1"
                 writable="0"

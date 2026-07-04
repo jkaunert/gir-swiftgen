@@ -51,3 +51,8 @@ g_object_get_property: @Sendable (Optional<UnsafeMutablePointer<_GObject>>, Opti
   later.
 - Generated property accessors should prefer `g_object_get_property` and
   `g_object_set_property` over variadic `g_object_get` and `g_object_set`.
+- The generated wrapper target should expose Swift-owned class names. The first
+  slice maps `GdkPixbuf` GIR class metadata to a public `Pixbuf` wrapper that
+  stores `GObjectRef`, uses constructor return ownership to select
+  `takingOwnership` vs. `retaining`, and maps readable `gint` properties to
+  computed Swift properties through `GValueBox`.

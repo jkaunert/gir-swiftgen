@@ -37,6 +37,7 @@ public struct SystemLibraryEmitter {
     let headerName = "\(moduleName).h"
     let pkgConfigName = repository.packages.first?.name ?? namespace.name.lowercased()
     let runtimeTargetName = "GIRRuntime"
+    let wrapperTargetName = Self.defaultWrapperModuleName(for: namespace)
 
     return [
       GeneratedFile(
@@ -46,7 +47,8 @@ public struct SystemLibraryEmitter {
           moduleName: moduleName,
           targetPath: targetPath,
           pkgConfigName: pkgConfigName,
-          runtimeTargetName: runtimeTargetName
+          runtimeTargetName: runtimeTargetName,
+          wrapperTargetName: wrapperTargetName
         )
       ),
       GeneratedFile(
@@ -61,6 +63,10 @@ public struct SystemLibraryEmitter {
         path: "Sources/\(runtimeTargetName)/GObjectRuntime.swift",
         contents: runtimeSource(moduleName: moduleName)
       ),
+      GeneratedFile(
+        path: "Sources/\(wrapperTargetName)/\(wrapperTargetName).swift",
+        contents: wrapperSource(namespace: namespace, moduleName: moduleName, runtimeTargetName: runtimeTargetName)
+      ),
     ]
   }
 
@@ -71,12 +77,20 @@ public struct SystemLibraryEmitter {
     return "C\(namespace.name)"
   }
 
+  static func defaultWrapperModuleName(for namespace: GIRNamespace) -> String {
+    if ["Gtk", "Gdk"].contains(namespace.name), let majorVersion = namespace.version?.split(separator: ".").first {
+      return "\(namespace.name)\(majorVersion)"
+    }
+    return namespace.name
+  }
+
   private func packageManifest(
     packageName: String,
     moduleName: String,
     targetPath: String,
     pkgConfigName: String,
-    runtimeTargetName: String
+    runtimeTargetName: String,
+    wrapperTargetName: String
   ) -> String {
     """
     // swift-tools-version: 6.0
@@ -88,6 +102,7 @@ public struct SystemLibraryEmitter {
       products: [
         .library(name: "\(moduleName)", targets: ["\(moduleName)"]),
         .library(name: "\(runtimeTargetName)", targets: ["\(runtimeTargetName)"]),
+        .library(name: "\(wrapperTargetName)", targets: ["\(wrapperTargetName)"]),
       ],
       targets: [
         .systemLibrary(
@@ -98,6 +113,10 @@ public struct SystemLibraryEmitter {
         .target(
           name: "\(runtimeTargetName)",
           dependencies: ["\(moduleName)"]
+        ),
+        .target(
+          name: "\(wrapperTargetName)",
+          dependencies: ["\(moduleName)", "\(runtimeTargetName)"]
         ),
       ]
     )
@@ -125,6 +144,143 @@ public struct SystemLibraryEmitter {
       export *
     }
     """ + "\n"
+  }
+
+  private func wrapperSource(
+    namespace: GIRNamespace,
+    moduleName: String,
+    runtimeTargetName: String
+  ) -> String {
+    let classSources = namespace.classes
+      .compactMap(wrapperClassSource)
+      .joined(separator: "\n\n")
+
+    return """
+    import \(moduleName)
+    import \(runtimeTargetName)
+
+    \(classSources)
+    """ + "\n"
+  }
+
+  private func wrapperClassSource(for klass: GIRClass) -> String? {
+    let constructorSources = klass.methods
+      .filter { $0.kind == .constructor }
+      .compactMap { constructorSource($0, for: klass) }
+      .joined(separator: "\n\n")
+    let propertySources = klass.properties
+      .compactMap(propertySource)
+      .joined(separator: "\n\n")
+    let memberSources = [constructorSources, propertySources]
+      .filter { !$0.isEmpty }
+      .joined(separator: "\n\n")
+
+    return """
+    public final class \(swiftTypeName(klass.name)) {
+      public let object: GObjectRef
+
+      public init(takingOwnership pointer: OpaquePointer) {
+        self.object = GObjectRef(takingOwnership: pointer)
+      }
+
+      public convenience init?(takingOwnership pointer: OpaquePointer?) {
+        guard let pointer else {
+          return nil
+        }
+        self.init(takingOwnership: pointer)
+      }
+
+      public init(retaining pointer: OpaquePointer) {
+        self.object = GObjectRef(retaining: pointer)
+      }
+
+      public convenience init?(retaining pointer: OpaquePointer?) {
+        guard let pointer else {
+          return nil
+        }
+        self.init(retaining: pointer)
+      }
+
+      public var opaquePointer: OpaquePointer {
+        object.opaquePointer
+      }
+
+    \(indent(memberSources, by: 2))
+    }
+    """
+  }
+
+  private func constructorSource(_ constructor: GIRCallable, for klass: GIRClass) -> String? {
+    guard
+      let cIdentifier = constructor.cIdentifier,
+      let returnValue = constructor.returnValue,
+      returnValue.type?.name == klass.name,
+      let ownershipArgument = wrapperOwnershipArgument(for: returnValue.transferOwnership)
+    else {
+      return nil
+    }
+
+    let parameters = constructor.parameters.filter { $0.kind == .parameter }
+    let swiftParameters = parameters.compactMap(swiftParameter)
+    guard parameters.count == swiftParameters.count else {
+      return nil
+    }
+
+    let signature = swiftParameters
+      .map { "\($0.label): \($0.type)" }
+      .joined(separator: ",\n  ")
+    let arguments = swiftParameters
+      .map(\.expression)
+      .joined(separator: ", ")
+
+    return """
+    public convenience init?(
+      \(signature)
+    ) {
+      guard let pointer = \(cIdentifier)(\(arguments)) else {
+        return nil
+      }
+      self.init(\(ownershipArgument): pointer)
+    }
+    """
+  }
+
+  private func propertySource(_ property: GIRProperty) -> String? {
+    guard property.readable != false, swiftPropertyType(for: property) == "Int32" else {
+      return nil
+    }
+
+    let propertyName = swiftIdentifier(property.name)
+    let getter = """
+    let value = try! GValueBox.int()
+    value.readProperty("\(property.name)", from: object)
+    return value.int
+    """
+
+    guard property.writable == true else {
+      return """
+      public var \(propertyName): Int32 {
+      \(indent(getter, by: 2))
+      }
+      """
+    }
+
+    let setter = """
+    let value = try! GValueBox.int()
+    value.int = newValue
+    value.setProperty("\(property.name)", on: object)
+    """
+
+    return """
+    public var \(propertyName): Int32 {
+      get {
+      \(indent(getter, by: 4))
+      }
+      set {
+      \(indent(setter, by: 4))
+      }
+    }
+    """
   }
 
   private func runtimeSource(moduleName: String) -> String {
@@ -246,6 +402,94 @@ public struct SystemLibraryEmitter {
     }
     """ + "\n"
   }
+
+  private struct SwiftParameter {
+    var label: String
+    var type: String
+    var expression: String
+  }
+
+  private func swiftParameter(_ parameter: GIRParameter) -> SwiftParameter? {
+    guard let type = parameter.type else {
+      return nil
+    }
+
+    let label = swiftIdentifier(parameter.name)
+    switch (type.name, type.cType) {
+    case ("gboolean", _), (_, "gboolean"):
+      return SwiftParameter(label: label, type: "Bool", expression: "\(label) ? 1 : 0")
+    case ("gint", _), (_, "gint"):
+      return SwiftParameter(label: label, type: "Int32", expression: label)
+    case (_, let cType?) where !cType.contains("*"):
+      return SwiftParameter(label: label, type: cType, expression: label)
+    default:
+      return nil
+    }
+  }
+
+  private func swiftPropertyType(for property: GIRProperty) -> String? {
+    switch (property.type?.name, property.type?.cType) {
+    case ("gint", _), (_, "gint"):
+      "Int32"
+    default:
+      nil
+    }
+  }
+
+  private func wrapperOwnershipArgument(for transferOwnership: String?) -> String? {
+    switch transferOwnership {
+    case "full":
+      "takingOwnership"
+    case "none":
+      "retaining"
+    default:
+      nil
+    }
+  }
+
+  private func swiftIdentifier(_ name: String) -> String {
+    let components = name.split { $0 == "_" || $0 == "-" }.map(String.init)
+    let identifier = components.enumerated().map { index, component in
+      if index == 0 {
+        return component
+      }
+      return component.prefix(1).uppercased() + component.dropFirst()
+    }.joined()
+
+    if Self.swiftKeywords.contains(identifier) {
+      return "`\(identifier)`"
+    }
+    return identifier
+  }
+
+  private func swiftTypeName(_ name: String) -> String {
+    let identifier = swiftIdentifier(name)
+    if identifier.hasPrefix("`"), identifier.hasSuffix("`") {
+      return identifier
+    }
+    return identifier.prefix(1).uppercased() + identifier.dropFirst()
+  }
+
+  private func indent(_ text: String, by spaces: Int) -> String {
+    guard !text.isEmpty else {
+      return text
+    }
+    let prefix = String(repeating: " ", count: spaces)
+    return text.split(separator: "\n", omittingEmptySubsequences: false)
+      .map { $0.isEmpty ? "" : prefix + $0 }
+      .joined(separator: "\n")
+  }
+
+  private static let swiftKeywords: Set<String> = [
+    "as", "associatedtype", "break", "case", "catch", "class", "continue",
+    "default", "defer", "deinit", "do", "else", "enum", "extension",
+    "fallthrough", "false", "fileprivate", "for", "func", "guard", "if",
+    "import", "in", "init", "inout", "internal", "is", "let", "nil",
+    "open", "operator", "private", "protocol", "public", "repeat", "return",
+    "rethrows", "self", "Self", "static", "struct", "subscript", "super",
+    "switch", "throw", "throws", "true", "try", "typealias", "var", "where",
+    "while",
+  ]
 
   private func headerGuard(for moduleName: String) -> String {
     let scalars = moduleName.unicodeScalars.map { scalar in

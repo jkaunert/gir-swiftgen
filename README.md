@@ -31,19 +31,23 @@ attachments on Linux and other non-Apple platforms.
 
 The current implementation parses repository-level GIR metadata, captures an
 initial object/callable/property IR, and emits a SwiftPM package containing a
-system-library target plus a generated `GIRRuntime` target. The first fixture
-proves:
+system-library target, a generated `GIRRuntime` target, and a narrow namespace
+wrapper target. The first fixture proves:
 
 - `GdkPixbuf-2.0.gir` package metadata maps to `pkgConfig: "gdk-pixbuf-2.0"`.
 - `c:include` metadata maps to a generated shim header.
 - the namespace maps to a generated module name, currently `CGdkPixbuf`.
 - `GIRRuntime` depends on the generated C module and centralizes GObject
   retain/release plus `GValue` property access primitives.
+- the wrapper module, currently `GdkPixbuf`, owns public Swift type identity
+  for generated classes such as `Pixbuf`.
 - class metadata preserves `c:type`, `glib:type-name`, `glib:get-type`, and
   GObject ref/unref functions.
 - properties preserve type, readability, writability, and ownership metadata.
-- functions and methods preserve C identifiers, parameters, return values, and
-  transfer ownership metadata.
+- constructors, functions, and methods preserve C identifiers, parameters,
+  return values, and transfer ownership metadata.
+- constructor return ownership drives whether a wrapper takes or retains the
+  returned `GObjectRef`.
 
 Run tests with:
 
@@ -59,7 +63,7 @@ swift run gir-swiftgen system-library \
   --output /tmp/gir-swiftgen-gdkpixbuf
 ```
 
-Run the live GdkPixbuf import smoke on a Linux system with `pkg-config` and
+Run the live GdkPixbuf wrapper smoke on a Linux system with `pkg-config` and
 `libgdk-pixbuf-2.0-dev` installed:
 
 ```sh

@@ -37,8 +37,10 @@
 
 ## M4: GdkPixbuf and GdkTexture Wrapper Slice
 
+- Generate initial namespace wrapper targets from GIR class metadata.
 - Generate enough wrappers to create or receive `GdkPixbuf` and `GdkTexture`
-  values.
+  values. The first slice covers `GdkPixbuf.Pixbuf` construction and readable
+  `gint` properties.
 - Expose PNG/JPEG bytes for `GdkPixbuf`.
 - Expose PNG bytes for `GdkTexture`.
 

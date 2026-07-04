@@ -17,6 +17,7 @@ swift run "${swift_package_args[@]}" gir-swiftgen system-library \
 mkdir -p "$output_dir/Sources/GdkPixbufImportInspection"
 cat > "$output_dir/Sources/GdkPixbufImportInspection/main.swift" <<'SWIFT'
 import CGdkPixbuf
+import GdkPixbuf
 import GIRRuntime
 
 print("gdk_pixbuf_new: \(type(of: gdk_pixbuf_new))")
@@ -61,6 +62,18 @@ let runtimeWidth = try! GValueBox.int()
 runtimeWidth.readProperty("width", from: object)
 print("runtime property width: \(runtimeWidth.int)")
 print("released via GObjectRef.deinit")
+
+guard let wrapperPixbuf = Pixbuf(
+  colorspace: GDK_COLORSPACE_RGB,
+  hasAlpha: false,
+  bitsPerSample: 8,
+  width: 3,
+  height: 2
+) else {
+  fatalError("Pixbuf wrapper initializer returned nil")
+}
+print("wrapper width: \(wrapperPixbuf.width)")
+print("wrapper height: \(wrapperPixbuf.height)")
 SWIFT
 
 mkdir -p "$output_dir/Sources/GdkPixbufUnavailableTypeCheck"
@@ -92,10 +105,12 @@ contents = contents.replace(
 '''  products: [
     .library(name: "CGdkPixbuf", targets: ["CGdkPixbuf"]),
     .library(name: "GIRRuntime", targets: ["GIRRuntime"]),
+    .library(name: "GdkPixbuf", targets: ["GdkPixbuf"]),
   ],''',
 '''  products: [
     .library(name: "CGdkPixbuf", targets: ["CGdkPixbuf"]),
     .library(name: "GIRRuntime", targets: ["GIRRuntime"]),
+    .library(name: "GdkPixbuf", targets: ["GdkPixbuf"]),
     .executable(name: "GdkPixbufImportInspection", targets: ["GdkPixbufImportInspection"]),
     .executable(name: "GdkPixbufUnavailableTypeCheck", targets: ["GdkPixbufUnavailableTypeCheck"]),
     .executable(name: "GTypeMacroUnavailableCheck", targets: ["GTypeMacroUnavailableCheck"]),
@@ -110,6 +125,10 @@ contents = contents.replace(
     .target(
       name: "GIRRuntime",
       dependencies: ["CGdkPixbuf"]
+    ),
+    .target(
+      name: "GdkPixbuf",
+      dependencies: ["CGdkPixbuf", "GIRRuntime"]
     ),''',
 '''    .systemLibrary(
       name: "CGdkPixbuf",
@@ -120,9 +139,13 @@ contents = contents.replace(
       name: "GIRRuntime",
       dependencies: ["CGdkPixbuf"]
     ),
+    .target(
+      name: "GdkPixbuf",
+      dependencies: ["CGdkPixbuf", "GIRRuntime"]
+    ),
     .executableTarget(
       name: "GdkPixbufImportInspection",
-      dependencies: ["CGdkPixbuf", "GIRRuntime"]
+      dependencies: ["CGdkPixbuf", "GIRRuntime", "GdkPixbuf"]
     ),
     .executableTarget(
       name: "GdkPixbufUnavailableTypeCheck",
