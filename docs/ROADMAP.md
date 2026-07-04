@@ -21,10 +21,11 @@
 
 ## M2: GIR IR
 
-- Parse classes, records, functions, methods, parameters, return values, and
-  ownership transfer.
-- Preserve enough metadata to emit both C import surfaces and Swift wrapper
-  APIs.
+- Parse classes, records, functions, methods, parameters, return values,
+  properties, and ownership transfer.
+- Preserve C identifiers, C types, GIR type names, GLib type metadata, and
+  GObject ref/unref hooks needed for Swift wrapper APIs.
+- Defer wrapper emission until runtime ownership and `GValue` primitives exist.
 
 ## M3: Runtime Primitives
 

@@ -29,12 +29,18 @@ attachments on Linux and other non-Apple platforms.
 
 ## Current Slice
 
-The current implementation parses repository-level GIR metadata and emits a
-SwiftPM system-library package. The first fixture proves:
+The current implementation parses repository-level GIR metadata, captures an
+initial object/callable/property IR, and emits a SwiftPM system-library package.
+The first fixture proves:
 
 - `GdkPixbuf-2.0.gir` package metadata maps to `pkgConfig: "gdk-pixbuf-2.0"`.
 - `c:include` metadata maps to a generated shim header.
 - the namespace maps to a generated module name, currently `CGdkPixbuf`.
+- class metadata preserves `c:type`, `glib:type-name`, `glib:get-type`, and
+  GObject ref/unref functions.
+- properties preserve type, readability, writability, and ownership metadata.
+- functions and methods preserve C identifiers, parameters, return values, and
+  transfer ownership metadata.
 
 Run tests with:
 

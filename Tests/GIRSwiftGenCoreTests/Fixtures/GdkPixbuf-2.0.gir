@@ -17,13 +17,85 @@
            glib:ref-func="g_object_ref"
            glib:unref-func="g_object_unref"
            c:symbol-prefix="pixbuf">
+      <property name="width"
+                readable="1"
+                writable="0"
+                transfer-ownership="none">
+        <type name="gint" c:type="gint"/>
+      </property>
+      <property name="height"
+                readable="1"
+                writable="0"
+                transfer-ownership="none">
+        <type name="gint" c:type="gint"/>
+      </property>
       <method name="save_to_bufferv"
               c:identifier="gdk_pixbuf_save_to_bufferv"
               throws="1">
         <return-value transfer-ownership="none">
           <type name="gboolean" c:type="gboolean"/>
         </return-value>
+        <parameters>
+          <instance-parameter name="pixbuf" transfer-ownership="none">
+            <type name="Pixbuf" c:type="GdkPixbuf*"/>
+          </instance-parameter>
+          <parameter name="buffer"
+                     direction="out"
+                     caller-allocates="0"
+                     transfer-ownership="full">
+            <type name="utf8" c:type="gchar**"/>
+          </parameter>
+          <parameter name="buffer_size"
+                     direction="out"
+                     transfer-ownership="none">
+            <type name="gsize" c:type="gsize*"/>
+          </parameter>
+          <parameter name="type" transfer-ownership="none">
+            <type name="utf8" c:type="char*"/>
+          </parameter>
+          <parameter name="option_keys"
+                     nullable="1"
+                     transfer-ownership="none">
+            <type name="utf8" c:type="char**"/>
+          </parameter>
+          <parameter name="option_values"
+                     nullable="1"
+                     transfer-ownership="none">
+            <type name="utf8" c:type="char**"/>
+          </parameter>
+        </parameters>
       </method>
     </class>
+    <record name="PixbufFormat"
+            c:type="GdkPixbufFormat"
+            glib:type-name="GdkPixbufFormat"
+            disguised="1">
+      <method name="copy" c:identifier="gdk_pixbuf_format_copy">
+        <return-value transfer-ownership="full">
+          <type name="PixbufFormat" c:type="GdkPixbufFormat*"/>
+        </return-value>
+        <parameters>
+          <instance-parameter name="format" transfer-ownership="none">
+            <type name="PixbufFormat" c:type="GdkPixbufFormat*"/>
+          </instance-parameter>
+        </parameters>
+      </method>
+    </record>
+    <function name="get_file_info" c:identifier="gdk_pixbuf_get_file_info">
+      <return-value transfer-ownership="none">
+        <type name="PixbufFormat" c:type="GdkPixbufFormat*"/>
+      </return-value>
+      <parameters>
+        <parameter name="filename" transfer-ownership="none">
+          <type name="filename" c:type="char*"/>
+        </parameter>
+        <parameter name="width" direction="out" transfer-ownership="none">
+          <type name="gint" c:type="int*"/>
+        </parameter>
+        <parameter name="height" direction="out" transfer-ownership="none">
+          <type name="gint" c:type="int*"/>
+        </parameter>
+      </parameters>
+    </function>
   </namespace>
 </repository>
