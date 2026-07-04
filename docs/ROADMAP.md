@@ -8,10 +8,12 @@
 
 ## M1: Live C Import Proof
 
-- Validate generated `CGdkPixbuf` on Linux with `libgdk-pixbuf2.0-dev` or the
+- Validate generated `CGdkPixbuf` on Linux with `libgdk-pixbuf-2.0-dev` or the
   distro equivalent installed.
 - Compile a Swift smoke test that imports `CGdkPixbuf` and references
   `gdk_pixbuf_save_to_bufferv`.
+- Keep the live proof repeatable through `scripts/smoke-gdkpixbuf-import.sh`
+  and `scripts/docker-smoke-gdkpixbuf-import.sh`.
 - Add fixtures for `GLib-2.0`, `GObject-2.0`, `Gdk-4.0`, and `Gtk-4.0`.
 
 ## M2: GIR IR

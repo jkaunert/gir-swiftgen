@@ -49,3 +49,16 @@ swift run gir-swiftgen system-library \
   --gir Tests/GIRSwiftGenCoreTests/Fixtures/GdkPixbuf-2.0.gir \
   --output /tmp/gir-swiftgen-gdkpixbuf
 ```
+
+Run the live GdkPixbuf import smoke on a Linux system with `pkg-config` and
+`libgdk-pixbuf-2.0-dev` installed:
+
+```sh
+scripts/smoke-gdkpixbuf-import.sh
+```
+
+Or run the same proof in Docker:
+
+```sh
+scripts/docker-smoke-gdkpixbuf-import.sh
+```
