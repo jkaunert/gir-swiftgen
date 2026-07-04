@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<repository version="1.2"
+            xmlns="http://www.gtk.org/introspection/core/1.0"
+            xmlns:c="http://www.gtk.org/introspection/c/1.0"
+            xmlns:glib="http://www.gtk.org/introspection/glib/1.0">
+  <c:include name="gdk-pixbuf/gdk-pixbuf.h"/>
+  <package name="gdk-pixbuf-2.0"/>
+  <namespace name="GdkPixbuf"
+             version="2.0"
+             shared-library="libgdk_pixbuf-2.0.so.0"
+             c:identifier-prefixes="Gdk"
+             c:symbol-prefixes="gdk">
+    <class name="Pixbuf"
+           glib:type-name="GdkPixbuf"
+           glib:get-type="gdk_pixbuf_get_type"
+           c:type="GdkPixbuf"
+           glib:ref-func="g_object_ref"
+           glib:unref-func="g_object_unref"
+           c:symbol-prefix="pixbuf">
+      <method name="save_to_bufferv"
+              c:identifier="gdk_pixbuf_save_to_bufferv"
+              throws="1">
+        <return-value transfer-ownership="none">
+          <type name="gboolean" c:type="gboolean"/>
+        </return-value>
+      </method>
+    </class>
+  </namespace>
+</repository>

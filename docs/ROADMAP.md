@@ -1,0 +1,41 @@
+# Roadmap
+
+## M0: Package Spike
+
+- Root Swift package with `gir-swiftgen` CLI.
+- Fixture-backed parser tests.
+- Deterministic system-library output for `GdkPixbuf-2.0.gir`.
+
+## M1: Live C Import Proof
+
+- Validate generated `CGdkPixbuf` on Linux with `libgdk-pixbuf2.0-dev` or the
+  distro equivalent installed.
+- Compile a Swift smoke test that imports `CGdkPixbuf` and references
+  `gdk_pixbuf_save_to_bufferv`.
+- Add fixtures for `GLib-2.0`, `GObject-2.0`, `Gdk-4.0`, and `Gtk-4.0`.
+
+## M2: GIR IR
+
+- Parse classes, records, functions, methods, parameters, return values, and
+  ownership transfer.
+- Preserve enough metadata to emit both C import surfaces and Swift wrapper
+  APIs.
+
+## M3: Runtime Primitives
+
+- Add a small handwritten runtime for `GObject` ref/unref, `GValue`, `GError`,
+  `GBytes`, and nullable pointer handling.
+- Keep memory ownership rules explicit and testable.
+
+## M4: GdkPixbuf and GdkTexture Wrapper Slice
+
+- Generate enough wrappers to create or receive `GdkPixbuf` and `GdkTexture`
+  values.
+- Expose PNG/JPEG bytes for `GdkPixbuf`.
+- Expose PNG bytes for `GdkTexture`.
+
+## M5: Swift Testing Adapter
+
+- Return to the `swift-testing` repository with a narrow optional adapter.
+- Add image attachment conformances for the generated GTK/GdkPixbuf types.
+- Keep the broad generator outside the Swift Testing package.
