@@ -62,3 +62,13 @@ Or run the same proof in Docker:
 ```sh
 scripts/docker-smoke-gdkpixbuf-import.sh
 ```
+
+Inspect the Swift importer shape for GdkPixbuf/GObject pointers, GValue
+properties, and unavailable C macros with:
+
+```sh
+scripts/docker-inspect-gdkpixbuf-import.sh
+```
+
+The current findings are recorded in
+[`docs/IMPORTER_INSPECTION.md`](docs/IMPORTER_INSPECTION.md).

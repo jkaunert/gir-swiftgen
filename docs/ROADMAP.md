@@ -14,6 +14,9 @@
   `gdk_pixbuf_save_to_bufferv`.
 - Keep the live proof repeatable through `scripts/smoke-gdkpixbuf-import.sh`
   and `scripts/docker-smoke-gdkpixbuf-import.sh`.
+- Keep importer-shape inspection repeatable through
+  `scripts/inspect-gdkpixbuf-import.sh` and
+  `scripts/docker-inspect-gdkpixbuf-import.sh`.
 - Add fixtures for `GLib-2.0`, `GObject-2.0`, `Gdk-4.0`, and `Gtk-4.0`.
 
 ## M2: GIR IR
