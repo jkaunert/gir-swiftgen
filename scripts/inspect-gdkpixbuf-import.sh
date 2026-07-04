@@ -17,6 +17,7 @@ swift run "${swift_package_args[@]}" gir-swiftgen system-library \
 mkdir -p "$output_dir/Sources/GdkPixbufImportInspection"
 cat > "$output_dir/Sources/GdkPixbufImportInspection/main.swift" <<'SWIFT'
 import CGdkPixbuf
+import GIRRuntime
 
 print("gdk_pixbuf_new: \(type(of: gdk_pixbuf_new))")
 print("gdk_pixbuf_get_width: \(type(of: gdk_pixbuf_get_width))")
@@ -35,31 +36,31 @@ print("gdk_pixbuf_new result: \(type(of: maybePixbuf))")
 guard let pixbuf = maybePixbuf else {
   fatalError("gdk_pixbuf_new returned nil")
 }
-defer {
-  g_object_unref(UnsafeMutableRawPointer(pixbuf))
-}
+let object = GObjectRef(takingOwnership: pixbuf)
 
 print("unwrapped pixbuf: \(type(of: pixbuf))")
-print("direct width: \(gdk_pixbuf_get_width(pixbuf))")
-print("direct height: \(gdk_pixbuf_get_height(pixbuf))")
+print("direct width: \(gdk_pixbuf_get_width(object.opaquePointer))")
+print("direct height: \(gdk_pixbuf_get_height(object.opaquePointer))")
 
-let object = UnsafeMutablePointer<GObject>(pixbuf)
 let intType = g_type_from_name("gint")
 precondition(intType != 0, "g_type_from_name(\"gint\") returned 0")
 
 var widthValue = GValue()
 g_value_init(&widthValue, intType)
-g_object_get_property(object, "width", &widthValue)
+g_object_get_property(object.gObjectPointer, "width", &widthValue)
 print("property width: \(g_value_get_int(&widthValue))")
 g_value_unset(&widthValue)
 
 var heightValue = GValue()
 g_value_init(&heightValue, intType)
-g_object_get_property(object, "height", &heightValue)
+g_object_get_property(object.gObjectPointer, "height", &heightValue)
 print("property height: \(g_value_get_int(&heightValue))")
 g_value_unset(&heightValue)
 
-print("released via g_object_unref(UnsafeMutableRawPointer(pixbuf))")
+let runtimeWidth = try! GValueBox.int()
+runtimeWidth.readProperty("width", from: object)
+print("runtime property width: \(runtimeWidth.int)")
+print("released via GObjectRef.deinit")
 SWIFT
 
 mkdir -p "$output_dir/Sources/GdkPixbufUnavailableTypeCheck"
@@ -90,9 +91,11 @@ contents = manifest.read_text()
 contents = contents.replace(
 '''  products: [
     .library(name: "CGdkPixbuf", targets: ["CGdkPixbuf"]),
+    .library(name: "GIRRuntime", targets: ["GIRRuntime"]),
   ],''',
 '''  products: [
     .library(name: "CGdkPixbuf", targets: ["CGdkPixbuf"]),
+    .library(name: "GIRRuntime", targets: ["GIRRuntime"]),
     .executable(name: "GdkPixbufImportInspection", targets: ["GdkPixbufImportInspection"]),
     .executable(name: "GdkPixbufUnavailableTypeCheck", targets: ["GdkPixbufUnavailableTypeCheck"]),
     .executable(name: "GTypeMacroUnavailableCheck", targets: ["GTypeMacroUnavailableCheck"]),
@@ -103,15 +106,23 @@ contents = contents.replace(
       name: "CGdkPixbuf",
       path: "Sources/CGdkPixbuf",
       pkgConfig: "gdk-pixbuf-2.0"
+    ),
+    .target(
+      name: "GIRRuntime",
+      dependencies: ["CGdkPixbuf"]
     ),''',
 '''    .systemLibrary(
       name: "CGdkPixbuf",
       path: "Sources/CGdkPixbuf",
       pkgConfig: "gdk-pixbuf-2.0"
     ),
+    .target(
+      name: "GIRRuntime",
+      dependencies: ["CGdkPixbuf"]
+    ),
     .executableTarget(
       name: "GdkPixbufImportInspection",
-      dependencies: ["CGdkPixbuf"]
+      dependencies: ["CGdkPixbuf", "GIRRuntime"]
     ),
     .executableTarget(
       name: "GdkPixbufUnavailableTypeCheck",

@@ -17,10 +17,20 @@ swift run "${swift_package_args[@]}" gir-swiftgen system-library \
 mkdir -p "$output_dir/Sources/GdkPixbufSmoke"
 cat > "$output_dir/Sources/GdkPixbufSmoke/main.swift" <<'SWIFT'
 import CGdkPixbuf
+import GIRRuntime
 
 let saveToBuffer = gdk_pixbuf_save_to_bufferv
 _ = saveToBuffer
-print("Imported gdk_pixbuf_save_to_bufferv")
+
+guard let pixbuf = GObjectRef(takingOwnership: gdk_pixbuf_new(GDK_COLORSPACE_RGB, 0, 8, 3, 2)) else {
+  fatalError("gdk_pixbuf_new returned nil")
+}
+
+let widthValue = try! GValueBox.int()
+widthValue.readProperty("width", from: pixbuf)
+precondition(widthValue.int == 3)
+
+print("Imported gdk_pixbuf_save_to_bufferv and read GObject property width via GIRRuntime")
 SWIFT
 
 python3 - "$output_dir/Package.swift" <<'PY'
@@ -32,9 +42,11 @@ contents = manifest.read_text()
 contents = contents.replace(
 '''  products: [
     .library(name: "CGdkPixbuf", targets: ["CGdkPixbuf"]),
+    .library(name: "GIRRuntime", targets: ["GIRRuntime"]),
   ],''',
 '''  products: [
     .library(name: "CGdkPixbuf", targets: ["CGdkPixbuf"]),
+    .library(name: "GIRRuntime", targets: ["GIRRuntime"]),
     .executable(name: "GdkPixbufSmoke", targets: ["GdkPixbufSmoke"]),
   ],'''
 )
@@ -43,15 +55,23 @@ contents = contents.replace(
       name: "CGdkPixbuf",
       path: "Sources/CGdkPixbuf",
       pkgConfig: "gdk-pixbuf-2.0"
+    ),
+    .target(
+      name: "GIRRuntime",
+      dependencies: ["CGdkPixbuf"]
     ),''',
 '''    .systemLibrary(
       name: "CGdkPixbuf",
       path: "Sources/CGdkPixbuf",
       pkgConfig: "gdk-pixbuf-2.0"
     ),
+    .target(
+      name: "GIRRuntime",
+      dependencies: ["CGdkPixbuf"]
+    ),
     .executableTarget(
       name: "GdkPixbufSmoke",
-      dependencies: ["CGdkPixbuf"]
+      dependencies: ["CGdkPixbuf", "GIRRuntime"]
     ),'''
 )
 manifest.write_text(contents)

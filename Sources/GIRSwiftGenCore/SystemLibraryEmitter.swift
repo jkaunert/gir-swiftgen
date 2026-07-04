@@ -36,6 +36,7 @@ public struct SystemLibraryEmitter {
     let targetPath = "Sources/\(moduleName)"
     let headerName = "\(moduleName).h"
     let pkgConfigName = repository.packages.first?.name ?? namespace.name.lowercased()
+    let runtimeTargetName = "GIRRuntime"
 
     return [
       GeneratedFile(
@@ -44,7 +45,8 @@ public struct SystemLibraryEmitter {
           packageName: packageName,
           moduleName: moduleName,
           targetPath: targetPath,
-          pkgConfigName: pkgConfigName
+          pkgConfigName: pkgConfigName,
+          runtimeTargetName: runtimeTargetName
         )
       ),
       GeneratedFile(
@@ -54,6 +56,10 @@ public struct SystemLibraryEmitter {
       GeneratedFile(
         path: "\(targetPath)/module.modulemap",
         contents: moduleMap(moduleName: moduleName, headerName: headerName)
+      ),
+      GeneratedFile(
+        path: "Sources/\(runtimeTargetName)/GObjectRuntime.swift",
+        contents: runtimeSource(moduleName: moduleName)
       ),
     ]
   }
@@ -69,7 +75,8 @@ public struct SystemLibraryEmitter {
     packageName: String,
     moduleName: String,
     targetPath: String,
-    pkgConfigName: String
+    pkgConfigName: String,
+    runtimeTargetName: String
   ) -> String {
     """
     // swift-tools-version: 6.0
@@ -80,12 +87,17 @@ public struct SystemLibraryEmitter {
       name: "\(packageName)",
       products: [
         .library(name: "\(moduleName)", targets: ["\(moduleName)"]),
+        .library(name: "\(runtimeTargetName)", targets: ["\(runtimeTargetName)"]),
       ],
       targets: [
         .systemLibrary(
           name: "\(moduleName)",
           path: "\(targetPath)",
           pkgConfig: "\(pkgConfigName)"
+        ),
+        .target(
+          name: "\(runtimeTargetName)",
+          dependencies: ["\(moduleName)"]
         ),
       ]
     )
@@ -111,6 +123,126 @@ public struct SystemLibraryEmitter {
     module \(moduleName) [system] {
       header "\(headerName)"
       export *
+    }
+    """ + "\n"
+  }
+
+  private func runtimeSource(moduleName: String) -> String {
+    """
+    import \(moduleName)
+
+    public enum GIRRuntimeError: Error, Equatable {
+      case invalidGType
+      case missingGType(String)
+    }
+
+    public final class GObjectRef {
+      public let opaquePointer: OpaquePointer
+
+      public init(takingOwnership pointer: OpaquePointer) {
+        self.opaquePointer = pointer
+      }
+
+      public convenience init?(takingOwnership pointer: OpaquePointer?) {
+        guard let pointer else {
+          return nil
+        }
+        self.init(takingOwnership: pointer)
+      }
+
+      public init(retaining pointer: OpaquePointer) {
+        _ = g_object_ref(UnsafeMutableRawPointer(pointer))
+        self.opaquePointer = pointer
+      }
+
+      public convenience init?(retaining pointer: OpaquePointer?) {
+        guard let pointer else {
+          return nil
+        }
+        self.init(retaining: pointer)
+      }
+
+      deinit {
+        g_object_unref(rawPointer)
+      }
+
+      public var rawPointer: UnsafeMutableRawPointer {
+        UnsafeMutableRawPointer(opaquePointer)
+      }
+
+      public var gObjectPointer: UnsafeMutablePointer<GObject> {
+        UnsafeMutablePointer<GObject>(opaquePointer)
+      }
+    }
+
+    public enum GTypeLookup {
+      public static func type(named name: String) throws -> UInt {
+        let type = g_type_from_name(name)
+        guard type != 0 else {
+          throw GIRRuntimeError.missingGType(name)
+        }
+        return type
+      }
+    }
+
+    public final class GValueBox {
+      private var storage = GValue()
+      private var initialized = false
+
+      public init(gType: UInt) throws {
+        guard gType != 0 else {
+          throw GIRRuntimeError.invalidGType
+        }
+        _ = g_value_init(&storage, gType)
+        initialized = true
+      }
+
+      public convenience init(typeName: String) throws {
+        try self.init(gType: GTypeLookup.type(named: typeName))
+      }
+
+      deinit {
+        if initialized {
+          g_value_unset(&storage)
+        }
+      }
+
+      public static func int() throws -> GValueBox {
+        try GValueBox(typeName: "gint")
+      }
+
+      public var int: Int32 {
+        get {
+          g_value_get_int(&storage)
+        }
+        set {
+          g_value_set_int(&storage, newValue)
+        }
+      }
+
+      public func readProperty(_ name: String, from object: GObjectRef) {
+        g_object_get_property(object.gObjectPointer, name, &storage)
+      }
+
+      public func setProperty(_ name: String, on object: GObjectRef) {
+        g_object_set_property(object.gObjectPointer, name, &storage)
+      }
+
+      public func withUnsafePointer<Result>(
+        _ body: (UnsafePointer<GValue>) throws -> Result
+      ) rethrows -> Result {
+        try Swift.withUnsafePointer(to: storage) { pointer in
+          try body(pointer)
+        }
+      }
+
+      public func withUnsafeMutablePointer<Result>(
+        _ body: (UnsafeMutablePointer<GValue>) throws -> Result
+      ) rethrows -> Result {
+        try Swift.withUnsafeMutablePointer(to: &storage) { pointer in
+          try body(pointer)
+        }
+      }
     }
     """ + "\n"
   }

@@ -14,8 +14,8 @@ attachments on Linux and other non-Apple platforms.
   maintaining handwritten GNOME module maps.
 - Generate SwiftPM system-library targets such as `CGdkPixbuf`, `CGdk4`, and
   `CGtk4`.
-- Grow a small runtime layer for GObject ownership, `GValue`, `GError`, and
-  `GBytes`.
+- Generate a small runtime layer for GObject ownership, `GValue`, `GError`,
+  and `GBytes`.
 - Eventually generate ergonomic Swift wrappers for GTK4/GDK4/GdkPixbuf.
 
 ## Non-Goals
@@ -30,12 +30,15 @@ attachments on Linux and other non-Apple platforms.
 ## Current Slice
 
 The current implementation parses repository-level GIR metadata, captures an
-initial object/callable/property IR, and emits a SwiftPM system-library package.
-The first fixture proves:
+initial object/callable/property IR, and emits a SwiftPM package containing a
+system-library target plus a generated `GIRRuntime` target. The first fixture
+proves:
 
 - `GdkPixbuf-2.0.gir` package metadata maps to `pkgConfig: "gdk-pixbuf-2.0"`.
 - `c:include` metadata maps to a generated shim header.
 - the namespace maps to a generated module name, currently `CGdkPixbuf`.
+- `GIRRuntime` depends on the generated C module and centralizes GObject
+  retain/release plus `GValue` property access primitives.
 - class metadata preserves `c:type`, `glib:type-name`, `glib:get-type`, and
   GObject ref/unref functions.
 - properties preserve type, readability, writability, and ownership metadata.

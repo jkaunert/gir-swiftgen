@@ -43,10 +43,11 @@ g_object_get_property: @Sendable (Optional<UnsafeMutablePointer<_GObject>>, Opti
 - The Swift wrapper layer must own public type identity for opaque GObject
   classes such as `GdkPixbuf`.
 - Ownership transfer must come from GIR metadata, not from the raw C importer.
-- Runtime support should provide explicit retain/release helpers around
-  `g_object_ref` and `g_object_unref`.
-- Runtime support should provide typed `GValue` helpers and a strategy for
-  GType constants. That can be runtime lookup via `g_type_from_name` first, or
-  generated C shims for unsupported GType macros later.
+- The generated `GIRRuntime` target should centralize explicit retain/release
+  helpers around `g_object_ref` and `g_object_unref`.
+- The generated `GIRRuntime` target should provide typed `GValue` helpers and a
+  strategy for GType constants. Runtime lookup via `g_type_from_name` is enough
+  for the first slice; generated C shims for unsupported GType macros can come
+  later.
 - Generated property accessors should prefer `g_object_get_property` and
   `g_object_set_property` over variadic `g_object_get` and `g_object_set`.

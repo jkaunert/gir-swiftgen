@@ -29,8 +29,10 @@
 
 ## M3: Runtime Primitives
 
-- Add a small handwritten runtime for `GObject` ref/unref, `GValue`, `GError`,
-  `GBytes`, and nullable pointer handling.
+- Generate a small runtime target for each emitted package.
+- Add initial `GObject` retain/release, `GValue`, GType lookup, and nullable
+  pointer handling primitives.
+- Extend runtime coverage to `GError` and `GBytes`.
 - Keep memory ownership rules explicit and testable.
 
 ## M4: GdkPixbuf and GdkTexture Wrapper Slice
