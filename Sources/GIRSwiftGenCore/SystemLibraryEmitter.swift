@@ -171,7 +171,10 @@ public struct SystemLibraryEmitter {
     let propertySources = klass.properties
       .compactMap(propertySource)
       .joined(separator: "\n\n")
-    let memberSources = [constructorSources, propertySources]
+    let methodSources = klass.methods
+      .compactMap(methodSource)
+      .joined(separator: "\n\n")
+    let memberSources = [constructorSources, propertySources, methodSources]
       .filter { !$0.isEmpty }
       .joined(separator: "\n\n")
 
@@ -206,6 +209,68 @@ public struct SystemLibraryEmitter {
       }
 
     \(indent(memberSources, by: 2))
+    }
+    """
+  }
+
+  private func methodSource(_ method: GIRCallable) -> String? {
+    guard method.kind == .method, method.name == "save_to_bufferv", let cIdentifier = method.cIdentifier else {
+      return nil
+    }
+
+    return """
+    public func data(encodedAs type: String) throws -> [UInt8] {
+      var buffer: UnsafeMutablePointer<CChar>?
+      var bufferSize: UInt = 0
+      var error: UnsafeMutablePointer<GError>?
+
+      let result = \(cIdentifier)(
+        opaquePointer,
+        &buffer,
+        &bufferSize,
+        type,
+        nil,
+        nil,
+        &error
+      )
+
+      defer {
+        if let error {
+          g_error_free(error)
+        }
+      }
+
+      guard result != 0 else {
+        let message: String
+        if let error, let cMessage = error.pointee.message {
+          message = String(cString: cMessage)
+        } else {
+          message = "\(cIdentifier) failed"
+        }
+        throw GIRRuntimeError.operationFailed(message)
+      }
+
+      guard let buffer else {
+        return []
+      }
+      defer {
+        g_free(UnsafeMutableRawPointer(buffer))
+      }
+
+      return Array(
+        UnsafeBufferPointer(
+          start: UnsafeRawPointer(buffer).assumingMemoryBound(to: UInt8.self),
+          count: Int(bufferSize)
+        )
+      )
+    }
+
+    public func pngData() throws -> [UInt8] {
+      try data(encodedAs: "png")
+    }
+
+    public func jpegData() throws -> [UInt8] {
+      try data(encodedAs: "jpeg")
     }
     """
   }
@@ -290,6 +355,7 @@ public struct SystemLibraryEmitter {
     public enum GIRRuntimeError: Error, Equatable {
       case invalidGType
       case missingGType(String)
+      case operationFailed(String)
     }
 
     public final class GObjectRef {

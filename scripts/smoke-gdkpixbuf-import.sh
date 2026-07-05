@@ -35,7 +35,21 @@ guard let pixbuf = Pixbuf(
 precondition(pixbuf.width == 3)
 precondition(pixbuf.height == 2)
 
-print("Imported gdk_pixbuf_save_to_bufferv and read Pixbuf wrapper properties")
+let pngData = try pixbuf.pngData()
+precondition(Array(pngData.prefix(8)) == [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+let jpegData = try pixbuf.jpegData()
+precondition(Array(jpegData.prefix(2)) == [0xff, 0xd8])
+
+var invalidEncodingDidThrow = false
+do {
+  _ = try pixbuf.data(encodedAs: "not-a-real-gdk-pixbuf-format")
+} catch {
+  invalidEncodingDidThrow = true
+}
+precondition(invalidEncodingDidThrow)
+
+print("Imported gdk_pixbuf_save_to_bufferv and encoded Pixbuf wrapper bytes: png=\(pngData.count) jpeg=\(jpegData.count)")
 SWIFT
 
 python3 - "$output_dir/Package.swift" <<'PY'

@@ -94,6 +94,11 @@ final class SystemLibraryEmitterTests: XCTestCase {
                     ),
                   ]
                 ),
+                GIRCallable(
+                  kind: .method,
+                  name: "save_to_bufferv",
+                  cIdentifier: "gdk_pixbuf_save_to_bufferv"
+                ),
               ]
             ),
           ]
@@ -163,6 +168,7 @@ final class SystemLibraryEmitterTests: XCTestCase {
     public enum GIRRuntimeError: Error, Equatable {
       case invalidGType
       case missingGType(String)
+      case operationFailed(String)
     }
 
     public final class GObjectRef {
@@ -331,6 +337,60 @@ final class SystemLibraryEmitterTests: XCTestCase {
         let value = try! GValueBox.int()
         value.readProperty("height", from: object)
         return value.int
+      }
+
+      public func data(encodedAs type: String) throws -> [UInt8] {
+        var buffer: UnsafeMutablePointer<CChar>?
+        var bufferSize: UInt = 0
+        var error: UnsafeMutablePointer<GError>?
+
+        let result = gdk_pixbuf_save_to_bufferv(
+          opaquePointer,
+          &buffer,
+          &bufferSize,
+          type,
+          nil,
+          nil,
+          &error
+        )
+
+        defer {
+          if let error {
+            g_error_free(error)
+          }
+        }
+
+        guard result != 0 else {
+          let message: String
+          if let error, let cMessage = error.pointee.message {
+            message = String(cString: cMessage)
+          } else {
+            message = "gdk_pixbuf_save_to_bufferv failed"
+          }
+          throw GIRRuntimeError.operationFailed(message)
+        }
+
+        guard let buffer else {
+          return []
+        }
+        defer {
+          g_free(UnsafeMutableRawPointer(buffer))
+        }
+
+        return Array(
+          UnsafeBufferPointer(
+            start: UnsafeRawPointer(buffer).assumingMemoryBound(to: UInt8.self),
+            count: Int(bufferSize)
+          )
+        )
+      }
+
+      public func pngData() throws -> [UInt8] {
+        try data(encodedAs: "png")
+      }
+
+      public func jpegData() throws -> [UInt8] {
+        try data(encodedAs: "jpeg")
       }
     }
     """ + "\n")

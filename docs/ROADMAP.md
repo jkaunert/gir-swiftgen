@@ -41,7 +41,7 @@
 - Generate enough wrappers to create or receive `GdkPixbuf` and `GdkTexture`
   values. The first slice covers `GdkPixbuf.Pixbuf` construction and readable
   `gint` properties.
-- Expose PNG/JPEG bytes for `GdkPixbuf`.
+- Expose PNG/JPEG bytes for `GdkPixbuf` through generated `Pixbuf` helpers.
 - Expose PNG bytes for `GdkTexture`.
 
 ## M5: Swift Testing Adapter

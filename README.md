@@ -38,7 +38,8 @@ wrapper target. The first fixture proves:
 - `c:include` metadata maps to a generated shim header.
 - the namespace maps to a generated module name, currently `CGdkPixbuf`.
 - `GIRRuntime` depends on the generated C module and centralizes GObject
-  retain/release plus `GValue` property access primitives.
+  retain/release, `GValue` property access primitives, and operation-failure
+  errors surfaced from C calls.
 - the wrapper module, currently `GdkPixbuf`, owns public Swift type identity
   for generated classes such as `Pixbuf`.
 - class metadata preserves `c:type`, `glib:type-name`, `glib:get-type`, and
@@ -48,6 +49,9 @@ wrapper target. The first fixture proves:
   return values, and transfer ownership metadata.
 - constructor return ownership drives whether a wrapper takes or retains the
   returned `GObjectRef`.
+- `Pixbuf` exposes encoded image bytes through generated `pngData()`,
+  `jpegData()`, and `data(encodedAs:)` helpers backed by
+  `gdk_pixbuf_save_to_bufferv`.
 
 Run tests with:
 
@@ -64,7 +68,8 @@ swift run gir-swiftgen system-library \
 ```
 
 Run the live GdkPixbuf wrapper smoke on a Linux system with `pkg-config` and
-`libgdk-pixbuf-2.0-dev` installed:
+`libgdk-pixbuf-2.0-dev` installed. The smoke constructs a `Pixbuf`, reads
+properties, and verifies PNG/JPEG byte signatures:
 
 ```sh
 scripts/smoke-gdkpixbuf-import.sh

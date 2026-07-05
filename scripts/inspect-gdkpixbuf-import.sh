@@ -74,6 +74,10 @@ guard let wrapperPixbuf = Pixbuf(
 }
 print("wrapper width: \(wrapperPixbuf.width)")
 print("wrapper height: \(wrapperPixbuf.height)")
+let pngData = try wrapperPixbuf.pngData()
+let jpegData = try wrapperPixbuf.jpegData()
+print("wrapper png bytes: \(pngData.count)")
+print("wrapper jpeg bytes: \(jpegData.count)")
 SWIFT
 
 mkdir -p "$output_dir/Sources/GdkPixbufUnavailableTypeCheck"
